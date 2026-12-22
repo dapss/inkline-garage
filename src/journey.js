@@ -241,6 +241,7 @@ function begin(world, canvas, parts) {
       else tick.removeAttribute('aria-current');
     });
   }
+  arrive(0);
   function go(next) {
     if (moving() || next === stop || next < 0 || next >= STOPS.length) return;
     const from = STOPS[stop];
