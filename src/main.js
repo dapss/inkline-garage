@@ -27,12 +27,12 @@ function build() {
     return made;
   };
   const parts = { sheets, stops: {}, panels: {}, switches: {}, dials: {}, opening: sheet('h1', content.title, el('p', '', content.opening)) };
-  // Everything you can set on a part. It is made twice: for its stop, and for the last screen, where it can also be stock.
+  // Everything you can set on a part. It is made twice: for its stop, and for the last screen.
   const controls = (part, { name, models, sliders = {} }, last) => {
     const box = el('div', 'controls');
     const inputs = {}; // by model, with -1 for stock
     if (models) {
-      const labels = [...(last ? [-1] : []), 0, 1, 2].map((model) => {
+      const labels = [-1, 0, 1, 2].map((model) => {
         inputs[model] = Object.assign(el('input'), { type: 'radio', name: last ? `${part}-build` : part, value: model });
         return el('label', 'option', inputs[model], el('b', '', model < 0 ? '00' : `0${model + 1}`), el('span', '', model < 0 ? content.stock : models[model][0]));
       });
@@ -76,9 +76,8 @@ function build() {
       label(model < 0 ? content.stock : `0${model + 1} ${models[model][0]}`);
       button.dataset.model = model;
       panel.inputs[model].checked = true;
-      if (model < 0) return;
       stop.inputs[model].checked = true;
-      text.textContent = models[model][1];
+      text.textContent = model < 0 ? content.keep : models[model][1];
     };
     parts[part].show(1);
     for (const [dial, { unit = '', from, to, start }] of Object.entries(sliders)) {
@@ -90,11 +89,12 @@ function build() {
           range.setAttribute('aria-valuetext', words);
         });
         outputs.forEach((output) => (output.textContent = words));
-        // A part with only sliders is known by its first one.
-        if (models || dial !== Object.keys(sliders)[0]) return;
-        label(value > 0 ? `−${words}` : content.stock);
-        button.dataset.level = value > 0 ? 'on' : 'off';
-        button.style.setProperty('--at', (value - from) / (to - from));
+        if (models) return;
+        // A part with only sliders is known by the first one that is not at zero.
+        const used = Object.entries(sliders).map(([name, spec]) => ({ ...spec, value: Number(parts.dials[name].ranges[0].value) })).find((spec) => spec.value > 0);
+        label(used ? `${used.sign ?? ''}${used.value}${used.unit}` : content.stock);
+        button.dataset.level = used ? 'on' : 'off';
+        button.style.setProperty('--at', used ? used.value / used.to : 0);
       };
       parts.dials[dial].show(start);
     }

@@ -60,6 +60,9 @@ button:focus-visible, .range:focus-visible { outline: 3px solid var(--red); outl
 .cinema .option::after { content: ''; position: absolute; inset: -0.8rem -0.2rem 0; }
 .option b { font-size: 1.7em; font-weight: 900; font-stretch: 50%; line-height: 1; }
 .option:has(:checked) { border-color: var(--red); }
+/* Red is for what you bolt on. Stock has nothing to set, so its sliders wait. */
+.option:has([value='-1']:checked) { border-color: var(--ink); }
+.controls:has([value='-1']:checked) .slider { visibility: hidden; }
 .option:has(:focus-visible) { outline: 3px solid var(--red); outline-offset: 3px; }
 @media (hover: hover) { .option:not(:has(:checked)):hover { border-color: var(--ink); } }
 .brand { display: grid; justify-items: end; gap: 0.7rem; }
@@ -157,6 +160,7 @@ button:focus-visible, .range:focus-visible { outline: 3px solid var(--red); outl
 .plain .still { display: block; width: 100%; height: auto; }
 .plain .build { display: none; }
 .plain .foot { flex-wrap: wrap; }
+.plain .option:has([value='-1']) { display: none; }
 .plain .option { cursor: default; border-color: var(--ink); }
 .plain .option input, .plain .slider { display: none; }
 .plain .controls:not(:has(.options)) { visibility: hidden; }

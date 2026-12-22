@@ -135,9 +135,9 @@ function begin(world, canvas, parts) {
   tour.time(at.opening);
   gsap.to(intro, { draw: 1, duration: 2, ease: 'power1.inOut', delay: 0.2 });
 
-  /* Choosing: at its stop, or at the end, where a part can also go back to stock */
+  /* Choosing: at its stop, or at the end. What is lit is what is on the car, so it all starts out stock */
   const finished = () => parts.build.el.style.visibility === 'visible';
-  const chosen = Object.fromEntries(PARTS.map((part) => [part, 1])); // -1 is stock
+  const chosen = Object.fromEntries(PARTS.map((part) => [part, -1])); // -1 is stock
   const swaps = {};
   function choose(part, model) {
     if (model === chosen[part]) return;
@@ -150,7 +150,13 @@ function begin(world, canvas, parts) {
     const swap = (swaps[part] = gsap.timeline({ defaults: { ease: 'none' } }));
     const settle = () => { if (model >= 0) pick[part] = model; };
     // Not on the car yet, so there is nothing to swap.
-    if (on[part] <= rest) return void settle();
+    if (on[part] <= rest) {
+      if (model >= 0) return void settle();
+      // Changed their mind while it was still on its way.
+      halt(part);
+      on[part] = 0;
+      return;
+    }
     // The turbo is under the hood, so that has to lift first.
     const lift = part === 'turbo' && finished();
     if (lift) swap.to(hand, { lid: 1, duration: 0.4, ease: 'power2.inOut' });
@@ -167,11 +173,19 @@ function begin(world, canvas, parts) {
   }
   /* Choosing or setting up a part bolts it on there and then */
   const arrivals = {};
-  function bolt(part) {
-    if (part !== STOPS[stop] || on[part] >= 1 || arrivals[part]?.data === 'coming') return;
+  const coming = (part) => arrivals[part]?.data === 'coming';
+  function halt(part) {
     arrivals[part]?.kill();
+    delete arrivals[part];
+  }
+  function bolt(part) {
+    if (part !== STOPS[stop] || on[part] >= 1 || coming(part)) return;
+    halt(part);
     // The engine is open at the hood's stop, so there is no old one to take off.
-    if (part === 'hood') on.hood = Math.max(on.hood, REST.hood);
+    if (part === 'hood') {
+      on.hood = Math.max(on.hood, REST.hood);
+      hand.shut = 1;
+    }
     const arrival = (arrivals[part] = gsap.timeline({ defaults: { ease: 'none' }, data: 'coming', onComplete: () => (arrival.data = '') }));
     if (on[part] < REST[part]) arrival.to(on, { [part]: REST[part], duration: part === 'wheels' ? 0.4 : 0.3 });
     arrival.to(on, { [part]: 1, duration: part === 'fenders' ? 0.8 : 0.5 });
@@ -180,14 +194,38 @@ function begin(world, canvas, parts) {
     // One bang per lift of the throttle.
     if (part === 'exhaust') for (const big of [0.9, 0.5]) arrival.to(hand, { flare: big, duration: 0.05 }, big > 0.6 ? '<' : '+=0.1').to(hand, { flare: 0, duration: 0.2, ease: 'power2.in' }, '+=0.1');
   }
-  function takeOff(part) {
-    arrivals[part]?.kill();
+  // Stock counts as fitted too: the place is taken, by the part that was there all along.
+  function keepStock(part) {
+    if (part !== STOPS[stop] || on[part] > 0) return;
+    Object.assign(own, { [part]: 0 });
+    on[part] = 1;
+    if (part !== 'hood') return;
+    // The hood was off for the turbo, so it has to come back.
+    halt(part);
+    const arrival = (arrivals.hood = gsap.timeline({ defaults: { ease: 'none' }, data: 'coming', onComplete: () => (arrival.data = '') }));
+    arrival.to(hand, { shut: 1, duration: 0.55, ease: 'power2.out' }).to(hand, { hit: 0.6, duration: 0.03 }).to(hand, { hit: 0, duration: 0.25, ease: 'power3.out' });
+  }
+  function toStock(part) {
+    halt(part);
     swaps[part]?.kill();
     Object.assign(hand, { hit: 0, spin: 0, flare: 0, lid: 0 });
-    Object.assign(own, { [part]: 1 });
     Object.assign(ownHot, { [part]: 0 });
-    if (chosen[part] >= 0) pick[part] = chosen[part];
-    if (on[part]) arrivals[part] = gsap.timeline().to(on, { [part]: part === 'hood' ? REST.hood : 0, duration: 0.35, ease: 'none' }).set(on, { [part]: 0 });
+    on[part] *= own[part];
+    own[part] = 1;
+    chosen[part] = -1;
+    parts[part].show(-1);
+    for (const [name, { part: whose, start, show }] of Object.entries(parts.dials)) {
+      if (whose !== part) continue;
+      show((dial[name] = start));
+      if (name === 'width') showWidth();
+    }
+  }
+  function takeOff(part) {
+    toStock(part);
+    const off = (arrivals[part] = gsap.timeline({ defaults: { ease: 'none' } }));
+    if (on[part]) off.to(on, { [part]: part === 'hood' ? REST.hood : 0, duration: 0.35 }).set(on, { [part]: 0 });
+    else if (part === 'hood') off.to(hand, { shut: 0, duration: 0.45, ease: 'power2.in' });
+    if (part === 'hood') off.set(hand, { shut: 0 });
   }
 
   /* The tour: one scroll, one stop */
@@ -214,20 +252,32 @@ function begin(world, canvas, parts) {
       trip.to(head, { fade: 0, duration: 0.2, ease: 'none', onUpdate: fade });
       trip.call(() => {
         PARTS.forEach((part, i) => {
-          takeOff(part);
-          arrivals[part]?.kill();
-          on[part] = i + 1 < next ? 1 : 0;
+          const keep = i + 1 < next || (i + 1 === next && on[part] > 0);
+          if (!keep) {
+            toStock(part);
+            on[part] = 0;
+          } else {
+            halt(part);
+            swaps[part]?.kill();
+            Object.assign(ownHot, { [part]: 0 });
+            on[part] = 1;
+            own[part] = chosen[part] < 0 ? 0 : 1;
+            if (chosen[part] >= 0) pick[part] = chosen[part];
+          }
+          if (part === 'hood') hand.shut = keep ? 1 : 0;
         });
+        Object.assign(hand, { hit: 0, spin: 0, flare: 0, lid: 0 });
         arrive(next);
         play(at[STOPS[next]]);
       });
       trip.to(head, { fade: 1, duration: 0.3, ease: 'none', onUpdate: fade });
       return;
     }
-    // Nobody chose: the one that is lit goes on first.
-    if (next > stop && PARTS.includes(from) && (on[from] < 1 || arrivals[from]?.data === 'coming')) {
-      bolt(from);
-      trip.to({}, { duration: arrivals[from].duration() - arrivals[from].time() + 0.3 });
+    if (next > stop && PARTS.includes(from)) {
+      // Nobody chose: it stays stock.
+      if (chosen[from] < 0) keepStock(from);
+      // Whatever is still on its way lands first.
+      if (coming(from)) trip.to({}, { duration: arrivals[from].duration() - arrivals[from].time() + 0.15 });
     }
     trip.call(() => {
       if (next < stop && PARTS.includes(from)) takeOff(from);
@@ -304,7 +354,8 @@ function begin(world, canvas, parts) {
     for (const { inputs } of [parts.stops[part], parts.panels[part]]) {
       for (const [model, input] of Object.entries(inputs)) input.addEventListener('click', () => {
         choose(part, Number(model));
-        bolt(part);
+        if (chosen[part] < 0) keepStock(part);
+        else bolt(part);
       });
     }
     parts.switches[part].addEventListener('click', () => openPanel(part));
@@ -317,12 +368,13 @@ function begin(world, canvas, parts) {
       if (name === 'width') showWidth();
       else show(dial[name]);
       if (part === 'coilovers') hand.look = name === 'tilt' ? 1 : 0;
-      // A slider for something that is not on the car has nothing to move.
-      if (chosen[part] < 0) choose(part, pick[part]);
-      bolt(part);
+      // Coilovers have no models: they are stock when nothing is lowered or tilted.
+      if (part === 'coilovers') choose(part, dial.height > 0 || dial.tilt > 0 ? 1 : -1);
+      if (chosen[part] >= 0) bolt(part);
     });
   }
   showWidth();
+  for (const part of PARTS) parts[part].show(-1);
 
   /* Turning the car at the end, by dragging or with the arrow keys */
   const drag = { x: null, wish: 0 };
@@ -349,11 +401,10 @@ function begin(world, canvas, parts) {
     const dt = Math.min(delta / 1000, 0.25);
     const free = finished();
     root.classList.toggle('turning', free);
-    // Going back unwinds to the nearest full turn, and puts every part back.
+    // Going back unwinds to the nearest full turn.
     if (!free) {
       drag.wish = Math.round(drag.wish / (Math.PI * 2)) * Math.PI * 2;
       openPanel(null);
-      for (const part of PARTS) if (chosen[part] < 0) choose(part, pick[part]);
     }
     // Leaving the coilovers puts the camera back at the side for next time.
     if (beside && !state.aside) hand.look = 0;

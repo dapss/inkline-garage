@@ -17,8 +17,8 @@ export function createWorld(canvas, logos) {
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 100);
   const state = initialState();
   const intro = { draw: 0 }; // the stock car is drawn once, on arrival
-  const hand = { turn: 0, lid: 0, flare: 0, look: 0, spin: 0, hit: 0 }; // what a visitor does: turn the car, lift the hood, rev it, look from the front, bolt something on
-  const own = Object.fromEntries(PARTS.map((part) => [part, 1])); // what the visitor keeps on at the end
+  const hand = { turn: 0, lid: 0, flare: 0, look: 0, spin: 0, hit: 0, shut: 0 }; // what a visitor does: turn the car, lift the hood, rev it, look from the front, bolt something on, put a hood back on
+  const own = Object.fromEntries(PARTS.map((part) => [part, 1])); // 0 where the visitor went back to stock
   const on = Object.fromEntries(PARTS.map((part) => [part, 0])); // how far each part has been bolted on
   const pick = Object.fromEntries(PARTS.map((part) => [part, 1])); // and which model of it
   const dial = { height: 60, rim: 17, tilt: 2, width: 50, angle: 6 }; // where the sliders are
@@ -109,8 +109,8 @@ void main() {
       set[key] = Math.abs(left) < 0.01 ? dial[key] : set[key] + left * (1 - Math.exp(-dt * 14));
     }
     for (const part of PARTS) fit[part] = on[part] * own[part];
-    // The tour leaves the engine open until its own hood arrives.
-    const lid = on.hood > 0 ? hand.lid : Math.max(state.lid, hand.lid);
+    // The tour leaves the engine open until there is a hood on it again.
+    const lid = Math.max(state.lid * (1 - hand.shut), hand.lid);
     car.pose(fit, pick, set, { spin: hand.spin, lid, flare: hand.flare, squash: hand.hit });
   }
 

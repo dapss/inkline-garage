@@ -1,5 +1,5 @@
 // Everything the page says. The car and the brands are made up.
-// Each part comes in three models: [name, one line about it]. The second goes on unless the visitor picks another.
+// Each part comes in three models: [name, one line about it]. Everything stays stock until the visitor picks one.
 // A slider says where it runs from and to, and where it starts.
 export default {
   title: ['Inkline', 'Garage'],
@@ -37,8 +37,8 @@ export default {
       ['Disc', 'Nearly flat, with twelve cuts for the brakes.'],
     ], sliders: { rim: { label: 'Rim size', from: 15, to: 19, step: 1, start: 17, unit: ' inch' } } },
     coilovers: { name: ['Coilovers'], brand: 'tetsu', means: 'iron', text: 'Set how low it sits, and how far the wheels lean in.', sliders: {
-      height: { label: 'Lowered by', from: 0, to: 120, step: 5, start: 60, unit: ' mm' },
-      tilt: { label: 'Wheel tilt', from: 0, to: 8, step: 0.5, start: 2, unit: '°' },
+      height: { label: 'Lowered by', from: 0, to: 120, step: 5, start: 0, unit: ' mm', sign: '−' },
+      tilt: { label: 'Wheel tilt', from: 0, to: 8, step: 0.5, start: 0, unit: '°' },
     } },
     diffuser: { name: ['Diffuser'], brand: 'kiba', means: 'fang', models: [
       ['Floor', 'A flat floor that sweeps up at the end.'],
@@ -61,5 +61,6 @@ export default {
   night: ['Lights', 'on'],
   stops: 'Stops',
   stock: 'Stock',
+  keep: 'This one is stock. Pick another, or scroll on to keep it.',
   again: 'Back to stock',
 };

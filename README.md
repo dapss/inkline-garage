@@ -6,13 +6,13 @@ A hand-inked JDM coupe that you build by scrolling.
 
 **[See it live: inkline-garage.vercel.app](https://inkline-garage.vercel.app)**
 
-It starts as a plain stock car. As you scroll, ten aftermarket parts bolt on one at a time. Each one lands in red, then turns white once it belongs to the car. At the end the car is yours to change.
+It starts as a plain stock car. As you scroll, you stop at ten parts, one at a time, and choose what to bolt on. Each one lands in red, then turns white once it belongs to the car. At the end the car is yours to change.
 
 This is a hobby project, made for fun. The car, the parts and the brands are all made up, and nothing here is for sale.
 
 ## What you can do
 
-- **Pick your parts.** Nine of the ten come in three models, from nearly factory to bold. Scroll on without choosing and the lit one goes on.
+- **Pick your parts.** Nine of the ten come in three models, from nearly factory to bold. Or keep the stock one: scroll on without choosing and nothing changes.
 - **Set it up.** Sliders change the ride height, wheel tilt, rim size, fender width and wing angle.
 - **Finish the build.** On the last screen you can swap any part, put it back to stock, and drag to turn the car. The left and right arrow keys turn it too.
 
