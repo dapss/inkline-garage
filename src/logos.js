@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Lettering for the car and ten made-up tuning brands. One set of bare letters, bent into a different character for each.
 const LETTERS = {
   A: 'M0 100L35 0L70 100M13 68H57', B: 'M0 0H50L66 14V38L54 50L70 62V86L54 100H0ZM0 50H54', E: 'M68 0H0V100H68M0 50H58',
-  H: 'M0 0V100M70 0V100M0 50H70', I: 'M0 0V100', K: 'M0 0V100M68 0L8 52L70 100', L: 'M0 0V100H64', N: 'M0 100V0L70 100V0',
+  G: 'M70 0H0V100H70V52H38', H: 'M0 0V100M70 0V100M0 50H70', I: 'M0 0V100', K: 'M0 0V100M68 0L8 52L70 100', L: 'M0 0V100H64', N: 'M0 100V0L70 100V0',
   O: 'M0 0H70V100H0Z', R: 'M0 100V0H66V54H0M30 54L70 100', S: 'M70 0H0V50H70V100H0', T: 'M0 0H70M35 0V100',
   U: 'M0 0V100H70V0', W: 'M0 0L20 100L40 14L60 100L80 0', Z: 'M0 0H66L4 100H70',
 };
@@ -27,6 +27,10 @@ function word(text, { sx = 1, sy = 1, gap = 30, pen = 18, own = {} }) {
   let x = pen / 2;
   let out = '';
   for (const letter of text) {
+    if (letter === ' ') {
+      x += gap * 1.6;
+      continue;
+    }
     out += `<path transform="translate(${x.toFixed(1)} ${pen / 2})" d="${scaled(own[letter] ?? LETTERS[letter], sx, sy)}"/>`;
     x += (WIDTH[letter] ?? 70) * sx + gap;
   }
@@ -96,14 +100,15 @@ function kiba() {
   const { out, w, h } = word('KIBA', { sy: 0.86, gap: 52, pen, own: { I: 'M0 0' } });
   return { w, h: h + 30, art: `${lines(out, pen)}<path fill="currentColor" d="M113 0H158L135.5 ${h + 30}Z"/>` };
 }
-function walet() {
-  const pen = 21;
-  const { out, w, h } = word('WALET', { sx: 1.35, sy: 0.72, gap: 40, pen });
+// The garage itself, across the top of the windscreen.
+function inkline() {
+  const pen = 22;
+  const { out, w, h } = word('INKLINE GARAGE', { sx: 1.05, sy: 0.76, gap: 38, pen });
   const k = 0.2;
   return { w: w + h * k + 8, h, art: `<g transform="${lean(h, k)}">${lines(out, pen)}</g>` };
 }
 
-const marks = Object.fromEntries(Object.entries({ kaze, uzu, kuro, haba, sen, oni, tetsu, hane, kiba, rai, walet }).map(([name, draw]) => [name, draw()]));
+const marks = Object.fromEntries(Object.entries({ kaze, uzu, kuro, haba, sen, oni, tetsu, hane, kiba, rai, inkline }).map(([name, draw]) => [name, draw()]));
 
 let copies = 0;
 export const logoSvg = (name) => {

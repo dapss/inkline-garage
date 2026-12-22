@@ -2,7 +2,7 @@
 // Each part comes in three models: [name, one line about it]. The second goes on unless the visitor picks another.
 // A slider says where it runs from and to, and where it starts.
 export default {
-  title: 'Walet',
+  title: ['Inkline', 'Garage'],
   description: 'A stock coupe, ten parts to choose and set up, and a page that bolts them on.',
   opening: 'A stock coupe and ten parts. Scroll, pick, bolt on.',
   parts: {

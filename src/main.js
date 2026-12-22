@@ -26,7 +26,7 @@ function build() {
     sheets.push(made);
     return made;
   };
-  const parts = { sheets, stops: {}, panels: {}, switches: {}, dials: {}, opening: sheet('h1', [content.title], el('p', '', content.opening)) };
+  const parts = { sheets, stops: {}, panels: {}, switches: {}, dials: {}, opening: sheet('h1', content.title, el('p', '', content.opening)) };
   // Everything you can set on a part. It is made twice: for its stop, and for the last screen, where it can also be stock.
   const controls = (part, { name, models, sliders = {} }, last) => {
     const box = el('div', 'controls');
@@ -123,7 +123,7 @@ async function start() {
   const showPlain = () => {
     root.classList.add('plain');
     const picture = el('img', 'still');
-    Object.assign(picture, { src: './walet.webp', alt: 'Ink drawing of a low white coupe with a flat square face, a black hood with two slim vents, wide smooth fenders, a front bumper with one wide mouth and a low rear wing.', width: 1600, height: 900 });
+    Object.assign(picture, { src: './car.webp', alt: 'Ink drawing of a low white coupe with a flat square face, a black hood with two slim vents, wide smooth fenders, a front bumper with one wide mouth and a low rear wing.', width: 1600, height: 900 });
     parts.opening.el.after(picture);
   };
   if (new URLSearchParams(location.search).has('plain') || matchMedia('(prefers-reduced-motion: reduce)').matches || !hasWebGL()) {

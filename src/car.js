@@ -222,9 +222,9 @@ function createBody(look, logos) {
   kit.patch(cabin, onCabin([[-0.57, 0.9], [-0.4, 1.01], [-0.17, 1.15], [-0.05, 1.195], [0.1, 1.212], [0.37, 1.218], [0.42, 1.06], [0.47, 0.905], [0.2, 0.903], [-0.1, 0.901], [-0.35, 0.9]]), BLACK, { curved: false });
   kit.patch(cabin, onCabin([[0.43, 1.216], [0.64, 1.203], [0.72, 1.165], [0.94, 0.945], [0.93, 0.925], [0.72, 0.915], [0.53, 0.912], [0.48, 1.06]]), BLACK, { curved: false });
   group.add(decal((x, y) => {
-    const p = cabin(-0.34 + y * 0.1, mix(0.3, -0.3, 1 - x));
-    return p.add(vec(-0.008, 0.012, 0));
-  }, logos.walet, { onBlack: true }));
+    const p = cabin(-0.33 + y * 0.07, mix(0.32, -0.32, 1 - x));
+    return p.add(vec(-0.016, 0.024, 0));
+  }, logos.inkline, { onBlack: true, columns: 40 }));
 
   // The door, its handle, and the crease low on the side that runs from arch to arch.
   kit.line(body, onSide([[-0.66, 0.865], [-0.715, 0.72], [-0.75, 0.5], [-0.74, 0.32], [-0.71, 0.225]]));
