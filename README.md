@@ -2,7 +2,9 @@
 
 A hand-inked JDM coupe that you build by scrolling.
 
-![Ink drawing of a low white coupe with a black hood, wide fenders and a low rear wing](public/car.webp)
+[![Ink drawing of a low white coupe with a black hood, wide fenders and a low rear wing](public/car.webp)](https://inkline-garage.vercel.app)
+
+**[See it live: inkline-garage.vercel.app](https://inkline-garage.vercel.app)**
 
 It starts as a plain stock car. As you scroll, ten aftermarket parts bolt on one at a time. Each one lands in red, then turns white once it belongs to the car. At the end the car is yours to change.
 
