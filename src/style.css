@@ -1,0 +1,148 @@
+:root {
+  --dark: 0;
+  --paper: #ecebe7;
+  --ink: #0b0b0c;
+  --red: #e0201b;
+  --page: color-mix(in srgb, var(--ink) calc(var(--dark) * 100%), var(--paper));
+  --screen: 100vh;
+  --edge: clamp(1rem, 2.6vw, 2.6rem);
+}
+@supports (height: 1lvh) {
+  :root { --screen: 100lvh; }
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+html { background: var(--page); -webkit-text-size-adjust: 100%; }
+body { color: var(--ink); font: 500 clamp(1rem, 0.92rem + 0.35vw, 1.3rem) / 1.3 'Saira Variable', 'DIN Alternate', sans-serif; font-stretch: 88%; overflow-x: clip; }
+p { max-width: 24em; text-wrap: balance; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible, .range:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
+
+.name { font-size: 8rem; font-weight: 900; font-stretch: 50%; line-height: 0.78; letter-spacing: -0.025em; text-transform: uppercase; white-space: nowrap; }
+.line { display: inline-block; }
+.line + .line { margin-left: 0.17em; }
+.line span { display: inline-block; }
+.logo svg { display: block; width: auto; }
+
+#loader { position: fixed; inset: 0; z-index: 10; background: var(--paper); pointer-events: none; transition: opacity 0.35s ease, visibility 0s 0.35s; }
+#loader i { position: absolute; left: 0; right: 0; top: 50%; height: 6px; background: var(--red); transform-origin: left; animation: load 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes load { from { transform: scaleX(0); } }
+.ready #loader { opacity: 0; visibility: hidden; }
+
+/* 3D version: the car drives over the words */
+.scene { position: fixed; inset: 0; z-index: 1; display: block; width: 100%; height: var(--screen); pointer-events: none; }
+.cinema .sheet { display: contents; visibility: hidden; }
+.cinema .name { position: fixed; top: max(3.4svh, 1.2rem); left: var(--edge); }
+.cinema .foot { position: fixed; z-index: 2; left: var(--edge); right: var(--edge); bottom: max(3.6svh, 1.2rem); pointer-events: none; }
+.cinema .line { overflow: hidden; padding-block: 0.06em 0.05em; margin-block: -0.06em -0.05em; }
+.foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem 3rem; }
+/* Captions sit on a piece of paper, so they stay readable when the car runs underneath */
+.cinema .foot > p, .brand { background: var(--page); padding: 0.7rem 0.9rem; margin: -0.7rem -0.9rem; }
+.foot:has(> .controls) { display: grid; grid-template-columns: 1fr auto 1fr; }
+.foot:has(> .controls) .brand { justify-self: end; }
+.foot:has(> .controls) > p { justify-self: start; }
+.controls { display: grid; gap: 0.5rem; min-width: 24rem; pointer-events: auto; background: var(--page); box-shadow: 0 0 0 0.6rem var(--page); }
+.plain .controls { box-shadow: none; }
+.options { display: flex; gap: 0.5rem; }
+.slider { display: grid; grid-template-columns: 1fr auto; line-height: 1.15; cursor: pointer; }
+.slider output { font-weight: 800; font-variant-numeric: tabular-nums; }
+/* The bar is red up to the handle */
+.range { --at: 0.5; grid-column: 1 / -1; appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: -0.35rem 0 -0.5rem; background: linear-gradient(to right, var(--red) calc(var(--at) * 100%), color-mix(in srgb, var(--ink) 22%, var(--paper)) 0) center / 100% 6px no-repeat; cursor: ew-resize; touch-action: pan-y; }
+.range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 28px; border: 0; border-radius: 0; background: var(--ink); }
+.range::-moz-range-thumb { width: 14px; height: 28px; border: 0; border-radius: 0; background: var(--ink); }
+.option { display: grid; gap: 0.1rem; align-content: start; min-width: 7.6rem; min-height: 44px; padding: 0.6rem 0.9rem 0.7rem 0; background: var(--page); border-top: 6px solid color-mix(in srgb, var(--ink) 22%, var(--paper)); line-height: 1.15; cursor: pointer; transition: border-color 0.15s; }
+.option input { position: absolute; opacity: 0; pointer-events: none; }
+.option b { font-size: 1.7em; font-weight: 900; font-stretch: 50%; line-height: 1; }
+.option:has(:checked) { border-color: var(--red); }
+.option:has(:focus-visible) { outline: 3px solid var(--red); outline-offset: 3px; }
+@media (hover: hover) { .option:not(:has(:checked)):hover { border-color: var(--ink); } }
+.brand { display: grid; justify-items: end; gap: 0.7rem; }
+.brand svg { height: clamp(2.6rem, 6.4svh, 4.6rem); }
+.brand .haba svg { height: clamp(1.9rem, 4.6svh, 3.3rem); }
+.brand .oni svg, .brand .tetsu svg { height: clamp(3.4rem, 8.4svh, 6rem); }
+.cinema .build button { pointer-events: auto; }
+.garage { flex: 0 1 78rem; }
+.open .switches { display: none; }
+.panel { display: grid; grid-template-columns: auto minmax(0, 34rem); justify-content: end; align-items: end; gap: 1rem 3rem; pointer-events: auto; }
+.panel[hidden] { display: none; }
+.which { display: grid; justify-items: start; gap: 0.4rem; }
+.which svg { height: 2.6rem; }
+.which .haba svg { height: 1.7rem; }
+.close { min-height: 44px; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.25em; }
+.hint { flex: none; width: 15em; }
+.again { min-height: 44px; margin-top: 0.3rem; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.25em; }
+.switches { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 0.7rem; }
+.switch { display: grid; grid-template-rows: 6px 3.1rem auto auto; gap: 0.55rem; justify-items: start; text-align: left; font-size: 0.95rem; line-height: 1.15; }
+/* Three marks, one for each model. None is lit when the part is stock */
+.switch > i { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; justify-self: stretch; }
+.switch > i i { background: color-mix(in srgb, var(--ink) 22%, var(--paper)); transition: background 0.15s; }
+.switch[data-model='0'] i i:nth-child(1), .switch[data-model='1'] i i:nth-child(2), .switch[data-model='2'] i i:nth-child(3) { background: var(--red); }
+.switch[data-level] > i { background: linear-gradient(to right, var(--red) calc(var(--at) * 100%), color-mix(in srgb, var(--ink) 22%, var(--paper)) 0); }
+.switch .now { margin-top: -0.4rem; font-weight: 800; }
+.switch .logo { align-self: end; }
+.switch svg { height: 1.7rem; max-width: 100%; transition: opacity 0.15s; }
+.switch .haba svg { height: 1.05rem; }
+.switch .sen svg { height: 1.4rem; }
+.switch .oni svg { height: 2.3rem; }
+.switch .tetsu svg { height: 2.7rem; }
+.switch[data-model='-1'] .logo, .switch[data-level='off'] .logo { opacity: 0.35; }
+@media (hover: hover) { .switch:hover .part { text-decoration: underline; text-underline-offset: 0.2em; } }
+.turning { cursor: grab; user-select: none; -webkit-user-select: none; }
+.turning:active { cursor: grabbing; }
+.turning body { touch-action: pan-y; }
+
+@media (max-aspect-ratio: 1/1) {
+  .line { display: block; width: max-content; }
+  .line + .line { margin-left: 0; }
+  .foot { gap: 1.2rem; flex-wrap: wrap; }
+  .foot:has(> .controls) { grid-template-columns: 1fr auto; }
+  .controls { min-width: 0; }
+  .foot > .controls { order: -1; grid-column: 1 / -1; }
+  .garage { flex: none; }
+  .panel { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; justify-content: stretch; }
+  .which { grid-template-columns: auto 1fr auto; align-items: center; gap: 0.8rem; }
+  .which svg { height: 1.7rem; }
+  .which .haba svg { height: 0.9rem; }
+  .option { flex: 1 1 0; min-width: 0; font-size: 0.92rem; padding-right: 0.3rem; }
+  .foot p { max-width: 13.5em; }
+  .brand svg, .brand .haba svg, .brand .oni svg, .brand .tetsu svg { height: auto; width: auto; max-width: 44vw; max-height: 4.6rem; }
+  .brand .logo { width: 44vw; }
+  .brand .logo svg { margin-left: auto; width: 100%; }
+  .brand .oni svg { width: 28vw; }
+  .brand .tetsu svg { width: 32vw; }
+  .build .foot { flex-flow: column nowrap; align-items: stretch; gap: 0.8rem; }
+  .hint { width: auto; display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+  .again { margin-top: -0.6rem; flex: none; }
+  .switches { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.2rem 0.6rem; }
+  .switch { grid-template-rows: 5px 2.1rem auto 1fr; gap: 0.4rem; font-size: 0.78rem; }
+  .switch .now { margin-top: -0.3rem; }
+  .switch svg { height: 1.6rem; }
+  .switch .oni svg, .switch .tetsu svg { height: 2.1rem; }
+}
+@media (max-height: 520px) {
+  body { font-size: 0.88rem; }
+  .option { min-width: 5.6rem; padding-block: 0.35rem; border-top-width: 4px; }
+  .controls { min-width: 18rem; gap: 0.2rem; }
+  .which svg { height: 1.5rem; }
+  .which .haba svg { height: 0.8rem; }
+  .garage { flex: 1 1 0; min-width: 0; }
+  .panel { gap: 0.5rem 1.5rem; background: var(--page); box-shadow: 0 0 0 0.5rem var(--page); }
+  .switches { background: var(--page); box-shadow: 0 0 0 0.5rem var(--page); }
+  .switch { grid-template-rows: 4px 1.8rem auto; font-size: 0.74rem; gap: 0.25rem; }
+  .switch .part { display: none; }
+  .switch .now { margin-top: 0; min-height: 2.3em; }
+  .switch svg { height: 1.2rem; }
+  .switch .haba svg { height: 0.8rem; }
+  .switch .oni svg, .switch .tetsu svg { height: 1.7rem; }
+}
+
+/* Plain version */
+.plain #app { max-width: 60rem; margin-inline: auto; padding: 3rem var(--edge); }
+.plain .sheet { padding-block: 2.5rem; }
+.plain .name { font-size: clamp(3.6rem, 14vw, 9rem); margin-bottom: 1.5rem; }
+.plain .still { display: block; width: 100%; height: auto; }
+.plain .build { display: none; }
+.plain .foot { flex-wrap: wrap; }
+.plain .option { cursor: default; border-color: var(--ink); }
+.plain .option input, .plain .slider { display: none; }
+.plain .controls:not(:has(.options)) { visibility: hidden; }
