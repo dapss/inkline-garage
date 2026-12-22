@@ -17,8 +17,9 @@ export function createWorld(canvas, logos) {
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 100);
   const state = initialState();
   const intro = { draw: 0 }; // the stock car is drawn once, on arrival
-  const hand = { turn: 0, lid: 0, flare: 0, look: 0 }; // what a visitor does: turn the car, lift the hood, rev it, look from the front
+  const hand = { turn: 0, lid: 0, flare: 0, look: 0, spin: 0, hit: 0, quiet: 0 }; // what a visitor does: turn the car, lift the hood, rev it, look from the front, bolt something on
   const own = Object.fromEntries(PARTS.map((part) => [part, 1])); // what the visitor has bolted on
+  const soon = Object.fromEntries(PARTS.map((part) => [part, 0])); // what went on at a tap, ahead of the scroll
   const pick = Object.fromEntries(PARTS.map((part) => [part, 1])); // and which model of it
   const dial = { height: 60, rim: 17, tilt: 2, width: 50, angle: 6 }; // where the sliders are
   const set = { ...dial }; // and how far the car has followed them
@@ -102,13 +103,17 @@ void main() {
   }
 
   const fit = {};
+  // A part that is already on does not land again when the scroll catches up.
+  const jolted = () => Math.max(state.hit * (1 - hand.quiet), hand.hit);
   function setCar(dt) {
     for (const key in dial) {
       const left = dial[key] - set[key];
       set[key] = Math.abs(left) < 0.01 ? dial[key] : set[key] + left * (1 - Math.exp(-dt * 14));
     }
-    for (const part of PARTS) fit[part] = state[part] * own[part];
-    car.pose(fit, pick, set, { spin: state.spin, lid: Math.max(state.lid, hand.lid), flare: Math.max(state.flare, hand.flare), squash: state.hit });
+    for (const part of PARTS) fit[part] = Math.max(state[part], soon[part]) * own[part];
+    // The scroll leaves the engine open until its own hood arrives.
+    const lid = soon.hood > 0 ? hand.lid : Math.max(state.lid, hand.lid);
+    car.pose(fit, pick, set, { spin: state.spin + hand.spin, lid, flare: Math.max(state.flare, hand.flare), squash: jolted() });
   }
 
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
@@ -136,7 +141,7 @@ void main() {
     camera.near = Math.max(0.15, dist - 6);
     camera.far = dist + 14;
     // A part landing jolts the picture.
-    const jolt = (state.hit + (pick.fenders === 2 ? state.tap : 0)) * height * 0.012;
+    const jolt = (jolted() + (pick.fenders === 2 ? state.tap * (1 - hand.quiet) : 0)) * height * 0.012;
     camera.setViewOffset(width, height, state.sx * width, state.sy * height - jolt, width, height);
     camera.updateMatrixWorld();
     shared.uUnit.value = height / state.size;
@@ -164,7 +169,7 @@ void main() {
 
   resize();
   return {
-    state, intro, hand, own, pick, dial, ownHot, render, resize, layout,
+    state, intro, hand, own, soon, pick, dial, ownHot, render, resize, layout,
     // Draw everything once behind the loader, so nothing stutters later.
     warmUp() {
       const pixel = new Uint8Array(4);

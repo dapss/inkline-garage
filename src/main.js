@@ -56,6 +56,7 @@ function build() {
     const text = el('p', '', models?.[1][1] ?? spec.text);
     const stop = (parts.stops[part] = controls(part, spec, false));
     parts[part] = sheet('h2', name, text, stop.el, el('div', 'brand', logo(brand), el('span', '', means)));
+    parts[part].controls = stop.el;
 
     const now = el('span', 'now');
     const button = el('button', 'switch', el('i', '', ...(models ? [el('i'), el('i'), el('i')] : [])), logo(brand), el('span', 'part', title), now);
