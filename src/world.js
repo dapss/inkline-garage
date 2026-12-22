@@ -3,11 +3,11 @@ import { createCar, PARTS } from './car.js';
 import { BLACK, createLook, shared } from './ink.js';
 import { Kit, clamp01 } from './kit.js';
 
-// The timeline in journey.js animates these numbers. Everything on screen is derived from them.
+// The tour in journey.js animates these numbers. Everything on screen is derived from them.
 export const initialState = () => ({
   tx: 0, ty: 0.55, tz: 0, size: 3, fov: 8, az: 0, el: 0, sx: 0, sy: 0,
-  ...Object.fromEntries(PARTS.flatMap((part) => [[part, 0], [`${part}Hot`, 0]])),
-  spin: 0, ghost: 0, hit: 0, flare: 0, outline: 0, dark: 0, lid: 0, lights: 0, tap: 0, aside: 0,
+  ...Object.fromEntries(PARTS.map((part) => [`${part}Hot`, 0])),
+  ghost: 0, outline: 0, dark: 0, lid: 0, lights: 0, aside: 0,
 });
 
 export function createWorld(canvas, logos) {
@@ -17,9 +17,9 @@ export function createWorld(canvas, logos) {
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 100);
   const state = initialState();
   const intro = { draw: 0 }; // the stock car is drawn once, on arrival
-  const hand = { turn: 0, lid: 0, flare: 0, look: 0, spin: 0, hit: 0, quiet: 0 }; // what a visitor does: turn the car, lift the hood, rev it, look from the front, bolt something on
-  const own = Object.fromEntries(PARTS.map((part) => [part, 1])); // what the visitor has bolted on
-  const soon = Object.fromEntries(PARTS.map((part) => [part, 0])); // what went on at a tap, ahead of the scroll
+  const hand = { turn: 0, lid: 0, flare: 0, look: 0, spin: 0, hit: 0 }; // what a visitor does: turn the car, lift the hood, rev it, look from the front, bolt something on
+  const own = Object.fromEntries(PARTS.map((part) => [part, 1])); // what the visitor keeps on at the end
+  const on = Object.fromEntries(PARTS.map((part) => [part, 0])); // how far each part has been bolted on
   const pick = Object.fromEntries(PARTS.map((part) => [part, 1])); // and which model of it
   const dial = { height: 60, rim: 17, tilt: 2, width: 50, angle: 6 }; // where the sliders are
   const set = { ...dial }; // and how far the car has followed them
@@ -103,17 +103,15 @@ void main() {
   }
 
   const fit = {};
-  // A part that is already on does not land again when the scroll catches up.
-  const jolted = () => Math.max(state.hit * (1 - hand.quiet), hand.hit);
   function setCar(dt) {
     for (const key in dial) {
       const left = dial[key] - set[key];
       set[key] = Math.abs(left) < 0.01 ? dial[key] : set[key] + left * (1 - Math.exp(-dt * 14));
     }
-    for (const part of PARTS) fit[part] = Math.max(state[part], soon[part]) * own[part];
-    // The scroll leaves the engine open until its own hood arrives.
-    const lid = soon.hood > 0 ? hand.lid : Math.max(state.lid, hand.lid);
-    car.pose(fit, pick, set, { spin: state.spin + hand.spin, lid, flare: Math.max(state.flare, hand.flare), squash: jolted() });
+    for (const part of PARTS) fit[part] = on[part] * own[part];
+    // The tour leaves the engine open until its own hood arrives.
+    const lid = on.hood > 0 ? hand.lid : Math.max(state.lid, hand.lid);
+    car.pose(fit, pick, set, { spin: hand.spin, lid, flare: hand.flare, squash: hand.hit });
   }
 
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
@@ -141,7 +139,7 @@ void main() {
     camera.near = Math.max(0.15, dist - 6);
     camera.far = dist + 14;
     // A part landing jolts the picture.
-    const jolt = (jolted() + (pick.fenders === 2 ? state.tap * (1 - hand.quiet) : 0)) * height * 0.012;
+    const jolt = hand.hit * height * 0.012;
     camera.setViewOffset(width, height, state.sx * width, state.sy * height - jolt, width, height);
     camera.updateMatrixWorld();
     shared.uUnit.value = height / state.size;
@@ -169,22 +167,23 @@ void main() {
 
   resize();
   return {
-    state, intro, hand, own, soon, pick, dial, ownHot, render, resize, layout,
+    state, intro, hand, own, on, pick, dial, ownHot, render, resize, layout,
     // Draw everything once behind the loader, so nothing stutters later.
     warmUp() {
       const pixel = new Uint8Array(4);
       const gl = renderer.getContext();
       intro.draw = 1;
-      const all = Object.fromEntries(PARTS.map((part) => [part, 1]));
-      for (const [model, rim, moment] of [[1, 17, {}], [0, 15, { ...all, flare: 1 }], [2, 16, { ...all, flare: 1 }], [1, 18, all], [1, 19, all], [1, 17, { ...all, dark: 1, lights: 1, flare: 1, outline: 1 }]]) {
-        for (const part of PARTS) pick[part] = model;
+      for (const [model, rim, fitted, moment] of [[1, 17, 0], [0, 15, 1], [2, 16, 1], [1, 18, 1], [1, 19, 1], [1, 17, 1, { dark: 1, lights: 1, outline: 1 }]]) {
+        for (const part of PARTS) [pick[part], on[part]] = [model, fitted];
+        hand.flare = fitted;
         set.rim = dial.rim = rim;
         Object.assign(state, initialState(), moment);
         render(0, 0.016);
         // Reading one pixel back makes the graphics card finish now, not during the first scroll.
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       }
-      intro.draw = 0;
+      intro.draw = hand.flare = 0;
+      for (const part of PARTS) on[part] = 0;
       Object.assign(state, initialState());
     },
   };

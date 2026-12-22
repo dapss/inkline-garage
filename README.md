@@ -12,7 +12,7 @@ This is a hobby project, made for fun. The car, the parts and the brands are all
 
 ## What you can do
 
-- **Pick your parts.** Nine of the ten come in three models, from nearly factory to bold. Keep scrolling without choosing and the middle one goes on.
+- **Pick your parts.** Nine of the ten come in three models, from nearly factory to bold. Scroll on without choosing and the lit one goes on.
 - **Set it up.** Sliders change the ride height, wheel tilt, rim size, fender width and wing angle.
 - **Finish the build.** On the last screen you can swap any part, put it back to stock, and drag to turn the car. The left and right arrow keys turn it too.
 
@@ -35,8 +35,8 @@ This is a hobby project, made for fun. The car, the parts and the brands are all
 
 - **No 3D model files.** The body, the parts and the logos are all built in code.
 - **The ink look** comes from custom shaders: thick outlines, hatching that follows the light, and lines that wobble slightly, as if redrawn by hand.
-- **The scroll** drives one long timeline, so scrolling back takes the car apart again.
+- **One scroll, one stop.** Each push of the wheel, swipe or arrow key glides to the next part and holds there, so the camera always moves at its own speed. Going back takes the car apart again.
 - **Slower devices** get a lower resolution when the page can't keep up.
 - **Without 3D**, the same words appear with a picture of the finished car. That happens when WebGL is missing or the visitor prefers reduced motion. Add `?plain` to the address to see it.
 
-Built with [Three.js](https://threejs.org), [GSAP](https://gsap.com), [Lenis](https://github.com/darkroomengineering/lenis) and [Vite](https://vite.dev). The lettering on the page is [Saira](https://fontsource.org/fonts/saira).
+Built with [Three.js](https://threejs.org), [GSAP](https://gsap.com) and [Vite](https://vite.dev). The lettering on the page is [Saira](https://fontsource.org/fonts/saira).

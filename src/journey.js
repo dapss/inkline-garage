@@ -1,19 +1,11 @@
 import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Lenis from 'lenis';
-import 'lenis/dist/lenis.css';
-import { PARTS, REST, RIVETS, flareWidth } from './car.js';
+import { PARTS, REST, flareWidth } from './car.js';
 import { loadLogos } from './logos.js';
 import { createWorld, initialState } from './world.js';
 
-gsap.registerPlugin(ScrollTrigger);
-ScrollTrigger.config({ ignoreMobileResize: true });
-
-// How many screens of scrolling one unit of timeline takes. Raise it for a slower build.
-const PACE = 0.68;
-// How long each stop waits before the part comes on by itself, and how long it stays afterwards.
-const BROWSE = 0.4;
-const LINGER = 0.3;
+// Seconds per unit of the tour. Raise it for slower moves between stops.
+const PACE = 1.1;
+export const STOPS = ['opening', ...PARTS, 'finish', 'night', 'build'];
 
 export async function prepare(parts) {
   const logos = await loadLogos();
@@ -28,210 +20,101 @@ export async function prepare(parts) {
 }
 
 function begin(world, canvas, parts) {
-  const { state, layout, intro, hand, own, soon, pick, dial, ownHot } = world;
+  const { state, layout, intro, hand, own, on, pick, dial, ownHot } = world;
   const root = document.documentElement;
-  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-  scrollTo(0, 0);
+  let stop = 0;
+  const at = {}; // the moment in the tour at which each stop is reached
 
   function direct() {
     const { phone, fit } = layout;
-    const tl = gsap.timeline({ defaults: { ease: 'sine.inOut' } });
+    const tl = gsap.timeline({ paused: true, defaults: { ease: 'sine.inOut' } });
     const shot = (tx, ty, tz, w, h, az, el, fov = 30) => ({ tx, ty, tz, size: fit(w, h), az, el, fov, sx: 0, sy: phone ? -0.035 : -0.1 });
     // Where there is a slider, the picture moves up to make room for it.
     const raised = (framing) => ({ ...framing, sy: phone ? 0.01 : 0 });
     const whole = (az, el) => shot(0, 0.56, 0, 4.7, 1.55, az, el);
     const flat = shot(0.06, 0.6, 0, 5.3, 1.6, 0, 0, 8);
-    // Camera moves are quick and end hard, like a cut that you can follow.
-    const cut = (to, at, duration = 0.75) => tl.to(state, { ...to, duration, ease: 'expo.inOut' }, at);
-    // The camera keeps drifting for the whole stop, so scrolling always does something.
-    const drift = (to, from, until) => tl.to(state, { ...to, duration: until - from }, from);
-    const show = (sheet, at) => {
-      tl.set(sheet.el, { visibility: 'visible' }, at);
-      tl.fromTo(sheet.name.children, { yPercent: 104 }, { yPercent: 0, duration: 0.32, stagger: 0.06, ease: 'expo.out' }, at);
+    const glide = (to, when, duration = 0.95) => tl.to(state, { ...to, duration, ease: 'power2.inOut' }, when);
+    const show = (sheet, when) => {
+      tl.set(sheet.el, { visibility: 'visible' }, when);
+      tl.fromTo(sheet.name.children, { yPercent: 104 }, { yPercent: 0, duration: 0.4, stagger: 0.07, ease: 'expo.out' }, when);
       const words = sheet.rest.filter((el) => el !== sheet.controls);
-      tl.fromTo(words, { opacity: 0 }, { opacity: 1, duration: 0.16, stagger: 0.07, ease: 'none' }, at + 0.22);
+      if (words.length) tl.fromTo(words, { opacity: 0 }, { opacity: 1, duration: 0.2, stagger: 0.07, ease: 'none' }, when + 0.2);
       // Only once the camera is there: whatever you can see, you can use.
-      if (sheet.controls) tl.fromTo(sheet.controls, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.1, ease: 'none' }, at + 0.32);
+      if (sheet.controls) tl.fromTo(sheet.controls, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.12, ease: 'none' }, when + 0.4);
     };
-    const hide = (sheet, at) => {
-      tl.to(sheet.name.children, { yPercent: -104, duration: 0.24, stagger: 0.04, ease: 'power3.in' }, at);
-      tl.to(sheet.rest, { autoAlpha: 0, duration: 0.12, ease: 'none' }, at);
-      tl.set(sheet.el, { visibility: 'hidden' }, at + 0.3);
-    };
-    const hit = (at, hard = 1) => {
-      tl.to(state, { hit: hard, duration: 0.03, ease: 'none' }, at);
-      tl.to(state, { hit: 0, duration: 0.12, ease: 'power3.out' }, at + 0.03);
-    };
-    const tap = (at, hard) => tl.to(state, { tap: hard, duration: 0.03, ease: 'none' }, at).to(state, { tap: 0, duration: 0.12, ease: 'power3.out' }, at + 0.03);
-    // The part comes on in red, and goes white once it belongs to the car.
-    const hot = (part, from, until) => {
-      tl.set(state, { [`${part}Hot`]: 1 }, from);
-      tl.to(state, { [`${part}Hot`]: 0, duration: 0.3, ease: 'none' }, until);
+    const hide = (sheet, when) => {
+      tl.to(sheet.name.children, { yPercent: -104, duration: 0.24, stagger: 0.04, ease: 'power3.in' }, when);
+      tl.to(sheet.rest, { autoAlpha: 0, duration: 0.12, ease: 'none' }, when);
+      tl.set(sheet.el, { visibility: 'hidden' }, when + 0.3);
     };
 
     gsap.set(state, flat);
-
-    /* Stock */
     tl.set(parts.opening.el, { visibility: 'visible' }, 0);
-    hide(parts.opening, 0.45);
+    at.opening = 0.01;
+    let now = 0.05;
+    let last = parts.opening;
+    // Leaves one stop for the next. The two overlap a little, so it is one movement.
+    const travel = (name, framing, { via } = {}) => {
+      hide(last, now);
+      if (via) {
+        glide(via, now, 0.8);
+        now += 0.8;
+      }
+      glide(framing, now);
+      last = parts[name];
+      show(last, now + 0.45);
+      if (PARTS.includes(name)) tl.set(state, { [`${name}Hot`]: 1 }, now + 0.35);
+      at[name] = now + 1;
+      now += 1.05;
+      // Red while it is being shown, white once it belongs to the car.
+      if (PARTS.includes(name)) tl.to(state, { [`${name}Hot`]: 0, duration: 0.3, ease: 'none' }, now);
+      return at[name];
+    };
 
-    /* KAZE: the old bumper falls off, the new one arrives */
-    let at = 0.6;
-    cut(shot(-1.98, 0.4, 0.2, 2.1, 0.95, -0.98, 0.1, 34), at);
-    show(parts.bumper, at + 0.4);
-    hot('bumper', at + 0.5, at + 3.1 + BROWSE + LINGER);
-    at += BROWSE;
-    tl.to(state, { bumper: 0.42, duration: 0.45, ease: 'none' }, at + 0.95);
-    tl.to(state, { bumper: 1, duration: 0.5, ease: 'none' }, at + 1.4);
-    hit(at + 1.89);
-    drift({ az: -1.2, el: 0.05 }, at + 0.45, at + 3.05 + LINGER);
-    at += 3.05 + LINGER;
-    hide(parts.bumper, at - 0.05);
-    cut(whole(-0.7, 0.12), at);
-    at += 1.15;
+    travel('bumper', shot(-1.98, 0.4, 0.2, 2.1, 0.95, -0.98, 0.1, 34));
+    // The hood comes off for the turbo, and stays off until there is another one.
+    travel('turbo', shot(-1.5, 0.64, 0.1, 1.75, 1.0, -0.72, 0.74, 32), { via: whole(-0.7, 0.12) });
+    tl.to(state, { lid: 3, duration: 0.55, ease: 'power2.in' }, at.turbo - 0.65);
+    travel('hood', shot(-1.42, 0.72, 0, 2.5, 1.15, -0.62, 0.55, 32));
+    tl.set(state, { lid: 0 }, now);
+    travel('fenders', raised(shot(-1.3, 0.5, 0.85, 1.35, 0.95, -0.42, 0.3)));
+    travel('skirts', shot(-0.12, 0.42, 0.85, 3.1, 0.9, -0.62, 0.07, 34), { via: whole(-0.48, 0.2) });
+    travel('wheels', raised(shot(-1.34, 0.36, 0.9, 1.15, 0.8, -0.2, 0.03, 34)));
+    // X-ray from the side. A phone only has room for the front half.
+    travel('coilovers', phone ? { ...flat, tx: -1.15, ty: 0.55, size: fit(2.3, 1.2) } : flat);
+    tl.set(state, { aside: 1 }, at.coilovers - 0.3);
+    tl.to(state, { ghost: 1, duration: 0.45, ease: 'none' }, at.coilovers - 0.5);
+    tl.set(state, { aside: 0 }, now);
+    tl.to(state, { ghost: 0, duration: 0.45, ease: 'none' }, now);
+    travel('diffuser', shot(2.2, 0.42, 0, 2.3, 0.98, 1.22, 0.0, 34));
+    travel('wing', { ...raised(shot(1.95, 1.0, 0, 2.8, 1.25, 2.42, 0.0, 34)), sx: phone ? 0 : 0.05 });
+    travel('exhaust', { ...shot(2.36, 0.42, 0.5, 1.75, 0.8, 0.62, 0.06, 34), sx: phone ? 0 : 0.1 });
 
-    /* UZU: the hood lifts, the small turbo leaves, the big one drops in */
-    cut(shot(-1.5, 0.64, 0.1, 1.75, 1.0, -0.72, 0.74, 32), at);
-    show(parts.turbo, at + 0.4);
-    hot('turbo', at, at + 3.2 + BROWSE + LINGER);
-    tl.to(state, { lid: 3, duration: 0.45, ease: 'power2.in' }, at + 0.3);
-    at += BROWSE;
-    tl.to(state, { turbo: 0.42, duration: 0.35, ease: 'none' }, at + 1.3);
-    tl.to(state, { turbo: 1, duration: 0.5, ease: 'none' }, at + 1.65);
-    hit(at + 2.14);
-    drift({ az: -0.95 }, at + 0.45, at + 3.2 + LINGER);
-    at += 3.2 + LINGER;
-    hide(parts.turbo, at - 0.05);
+    /* Finished: before and after */
+    travel('finish', flat);
+    tl.to(state, { outline: 1, duration: 0.9, ease: 'none' }, at.finish - 0.15);
+    at.finish += 0.8;
+    now = at.finish + 0.05;
 
-    /* KURO: the lid goes on, and it is not the old one */
-    cut(shot(-1.42, 0.72, 0, 2.5, 1.15, -0.62, 0.55, 32), at);
-    show(parts.hood, at + 0.4);
-    hot('hood', at, at + 2.7 + BROWSE + LINGER);
-    at += BROWSE;
-    tl.set(state, { hood: 0.42, lid: 0 }, at + 0.85);
-    tl.to(state, { hood: 1, duration: 0.55, ease: 'none' }, at + 0.87);
-    hit(at + 1.41);
-    drift({ az: -0.95 }, at + 0.45, at + 2.75 + LINGER);
-    at += 2.75 + LINGER;
-    hide(parts.hood, at - 0.05);
-
-    /* HABA: out of the body, then the rivets */
-    cut(raised(shot(-1.3, 0.5, 0.85, 1.35, 0.95, -0.42, 0.3)), at);
-    show(parts.fenders, at + 0.4);
-    hot('fenders', at, at + 3 + BROWSE + LINGER);
-    at += BROWSE;
-    tl.to(state, { fenders: 0.55, duration: 0.5, ease: 'none' }, at + 0.95);
-    hit(at + 1.25, 0.6);
-    tl.to(state, { fenders: 1, duration: 1, ease: 'none' }, at + 1.45);
-    for (let i = 0; i < RIVETS; i++) tap(at + 1.63 + i * 0.222, 0.25);
-    drift({ az: -0.6 }, at + 0.45, at + 3 + LINGER);
-    at += 3 + LINGER;
-    hide(parts.fenders, at - 0.05);
-    cut(whole(-0.48, 0.2), at);
-    at += 1.1;
-
-    /* SEN: along the sill */
-    cut(shot(-0.12, 0.42, 0.85, 3.1, 0.9, -0.62, 0.07, 34), at);
-    show(parts.skirts, at + 0.4);
-    hot('skirts', at, at + 2.7 + BROWSE + LINGER);
-    at += BROWSE;
-    tl.to(state, { skirts: 1, duration: 0.55, ease: 'none' }, at + 0.95);
-    hit(at + 1.49);
-    drift({ az: 0.3 }, at + 0.45, at + 2.8 + LINGER);
-    at += 2.8 + LINGER;
-    hide(parts.skirts, at - 0.05);
-
-    /* ONI: spins up, stops dead on the logo */
-    cut(raised(shot(-1.34, 0.36, 0.9, 1.15, 0.8, -0.2, 0.03, 34)), at);
-    show(parts.wheels, at + 0.4);
-    hot('wheels', at + 0.4, at + 3.5 + BROWSE + LINGER);
-    at += BROWSE;
-    tl.to(state, { wheels: 0.5, duration: 0.5, ease: 'none' }, at + 0.9);
-    tl.to(state, { wheels: 1, duration: 0.45, ease: 'none' }, at + 1.4);
-    hit(at + 1.84);
-    tl.to(state, { spin: 5, duration: 1.05, ease: 'power2.inOut' }, at + 1.9);
-    hit(at + 2.93, 0.5);
-    at += 3.5 + LINGER;
-    hide(parts.wheels, at - 0.05);
-
-    /* TETSU: x-ray from the side while it drops. A phone only has room for the front half */
-    cut(phone ? { ...flat, tx: -1.15, ty: 0.55, size: fit(2.3, 1.2) } : flat, at);
-    tl.set(state, { aside: 1 }, at + 0.4);
-    tl.to(state, { ghost: 1, duration: 0.4, ease: 'none' }, at + 0.35);
-    show(parts.coilovers, at + 0.4);
-    hot('coilovers', at, at + 2.7 + BROWSE + LINGER);
-    at += BROWSE;
-    tl.to(state, { coilovers: 1, duration: 0.7, ease: 'none' }, at + 1.05);
-    hit(at + 1.5);
-    tl.to(state, { ghost: 0, duration: 0.45, ease: 'none' }, at + 2.35 + LINGER);
-    at += 2.9 + LINGER;
-    tl.set(state, { aside: 0 }, at - 0.1);
-    hide(parts.coilovers, at - 0.05);
-
-    /* KIBA: from the ground, straight at the fins */
-    cut(shot(2.2, 0.42, 0, 2.3, 0.98, 1.22, 0.0, 34), at);
-    show(parts.diffuser, at + 0.4);
-    hot('diffuser', at, at + 2.65 + BROWSE + LINGER);
-    at += BROWSE;
-    tl.to(state, { diffuser: 1, duration: 0.55, ease: 'none' }, at + 0.95);
-    hit(at + 1.49);
-    drift({ az: 1.72 }, at + 0.45, at + 2.75 + LINGER);
-    at += 2.75 + LINGER;
-    hide(parts.diffuser, at - 0.05);
-
-    /* HANE: low, from behind */
-    cut({ ...raised(shot(1.95, 1.0, 0, 2.8, 1.25, 2.42, 0.0, 34)), sx: phone ? 0 : 0.05 }, at, 0.95);
-    show(parts.wing, at + 0.6);
-    hot('wing', at, at + 3 + BROWSE + LINGER);
-    at += BROWSE;
-    tl.to(state, { wing: 0.42, duration: 0.4, ease: 'none' }, at + 1.05);
-    tl.to(state, { wing: 1, duration: 0.5, ease: 'none' }, at + 1.5);
-    hit(at + 1.99);
-    drift({ az: 1.98, el: 0.03 }, at + 0.6, at + 3.1 + LINGER);
-    at += 3.1 + LINGER;
-    hide(parts.wing, at - 0.05);
-
-    /* RAI: one bang per lift of the throttle */
-    cut({ ...shot(2.36, 0.42, 0.5, 1.75, 0.8, 0.62, 0.06, 34), sx: phone ? 0 : 0.1 }, at);
-    show(parts.exhaust, at + 0.4);
-    hot('exhaust', at, at + 3.15 + BROWSE + LINGER);
-    at += BROWSE;
-    tl.to(state, { exhaust: 0.42, duration: 0.35, ease: 'none' }, at + 0.95);
-    tl.to(state, { exhaust: 1, duration: 0.45, ease: 'none' }, at + 1.35);
-    hit(at + 1.79);
-    for (const [when, big] of [[2.3, 1], [2.62, 0.55]]) {
-      tl.to(state, { flare: big, duration: 0.05, ease: 'none' }, at + when);
-      hit(at + when, big * 0.5);
-      tl.to(state, { flare: 0, duration: 0.14, ease: 'power2.in' }, at + when + 0.12);
-    }
-    at += 3.15 + LINGER;
-    hide(parts.exhaust, at - 0.05);
-
-    /* Finished: before and after, then the lights go out */
-    cut(flat, at, 0.95);
-    show(parts.finish, at + 0.6);
-    tl.to(state, { outline: 1, duration: 0.9, ease: 'none' }, at + 0.95);
-    at += 2.5;
-    hide(parts.finish, at - 0.05);
-    tl.to(state, { outline: 0, duration: 0.35, ease: 'none' }, at);
-    cut({ ...whole(-0.86, 0.05), sy: phone ? 0 : -0.02 }, at + 0.1, 1);
-    tl.to(state, { dark: 1, duration: 0.3, ease: 'none' }, at + 0.45);
-    tl.fromTo(root, { '--dark': 0 }, { '--dark': 1, duration: 0.3, ease: 'none' }, at + 0.45);
-    // Two flickers, then on.
-    for (const [when, level] of [[1.3, 0.7], [1.36, 0.1], [1.44, 1]]) tl.to(state, { lights: level, duration: 0.04, ease: 'none' }, at + when);
-    tl.to(state, { az: -1.06, duration: 1.2 }, at + 1.7);
-    at += 3;
+    /* Then the lights go out, and two flickers later the car's own come on */
+    hide(last, now);
+    tl.to(state, { outline: 0, duration: 0.35, ease: 'none' }, now);
+    glide({ ...whole(-1.0, 0.05), sy: phone ? 0 : -0.02 }, now, 1.3);
+    tl.to(state, { dark: 1, duration: 0.35, ease: 'none' }, now + 0.35);
+    tl.fromTo(root, { '--dark': 0 }, { '--dark': 1, duration: 0.35, ease: 'none' }, now + 0.35);
+    for (const [when, level] of [[1.2, 0.7], [1.28, 0.1], [1.38, 1]]) tl.to(state, { lights: level, duration: 0.05, ease: 'none' }, now + when);
+    at.night = now + 1.5;
+    now = at.night + 0.05;
 
     /* The visitor's turn */
-    tl.to(state, { lights: 0, duration: 0.15, ease: 'none' }, at);
-    tl.to(state, { dark: 0, duration: 0.3, ease: 'none' }, at + 0.1);
-    tl.to(root, { '--dark': 0, duration: 0.3, ease: 'none' }, at + 0.1);
-    cut({ ...whole(-0.62, 0.15), size: fit(5.2, 2.3), sy: phone ? 0.03 : -0.01 }, at + 0.1, 0.9);
-    show(parts.build, at + 0.7);
-    tl.to({}, { duration: 0.4 }, at + 1.3);
-
-    parts.journey.style.height = `calc(${tl.duration() * PACE + 1} * var(--screen))`;
-    ScrollTrigger.create({ trigger: parts.journey, start: 'top top', end: 'bottom bottom', scrub: 0.7, animation: tl });
+    tl.to(state, { lights: 0, duration: 0.15, ease: 'none' }, now);
+    tl.to(state, { dark: 0, duration: 0.35, ease: 'none' }, now + 0.1);
+    tl.to(root, { '--dark': 0, duration: 0.35, ease: 'none' }, now + 0.1);
+    glide({ ...whole(-0.62, 0.15), size: fit(5.2, 2.3), sy: phone ? 0.03 : -0.01 }, now + 0.05, 1);
+    show(parts.build, now + 0.6);
+    at.build = now + 1.2;
+    tl.to({}, { duration: 0.05 }, at.build);
+    return tl;
   }
 
   // Every name is as big as the screen allows.
@@ -247,18 +130,19 @@ function begin(world, canvas, parts) {
     }
   }
   fitNames();
-  let directed = gsap.context(direct);
+  let tour;
+  let directed = gsap.context(() => { tour = direct(); });
+  tour.time(at.opening);
   gsap.to(intro, { draw: 1, duration: 2, ease: 'power1.inOut', delay: 0.2 });
 
   /* Choosing: at its stop, or at the end, where a part can also go back to stock */
   const finished = () => parts.build.el.style.visibility === 'visible';
   const chosen = Object.fromEntries(PARTS.map((part) => [part, 1])); // -1 is stock
   const swaps = {};
-  const on = (part) => Math.max(state[part], soon[part]);
   function choose(part, model) {
     if (model === chosen[part]) return;
     const rest = REST[part];
-    const gone = on(part) * own[part] <= rest;
+    const gone = on[part] * own[part] <= rest;
     chosen[part] = model;
     parts[part].show(model);
     if (part === 'fenders' && model >= 0) showWidth();
@@ -266,7 +150,7 @@ function begin(world, canvas, parts) {
     const swap = (swaps[part] = gsap.timeline({ defaults: { ease: 'none' } }));
     const settle = () => { if (model >= 0) pick[part] = model; };
     // Not on the car yet, so there is nothing to swap.
-    if (on(part) <= rest) return void settle();
+    if (on[part] <= rest) return void settle();
     // The turbo is under the hood, so that has to lift first.
     const lift = part === 'turbo' && finished();
     if (lift) swap.to(hand, { lid: 1, duration: 0.4, ease: 'power2.inOut' });
@@ -281,29 +165,126 @@ function begin(world, canvas, parts) {
     if (lift) swap.to(hand, { lid: 0, duration: 0.4, ease: 'power2.inOut' }, '-=0.3');
     else if (hand.lid) swap.to(hand, { lid: 0, duration: 0.3 }, 0);
   }
-  /* Choosing or setting up a part bolts it on there and then, wherever the scroll is */
-  let here = null; // the part whose stop this is
+  /* Choosing or setting up a part bolts it on there and then */
   const arrivals = {};
   function bolt(part) {
-    if (part !== here || on(part) >= 1 || arrivals[part]?.data === 'coming') return;
+    if (part !== STOPS[stop] || on[part] >= 1 || arrivals[part]?.data === 'coming') return;
     arrivals[part]?.kill();
     // The engine is open at the hood's stop, so there is no old one to take off.
-    soon[part] = Math.max(on(part), part === 'hood' ? REST.hood : 0);
+    if (part === 'hood') on.hood = Math.max(on.hood, REST.hood);
     const arrival = (arrivals[part] = gsap.timeline({ defaults: { ease: 'none' }, data: 'coming', onComplete: () => (arrival.data = '') }));
-    if (soon[part] < REST[part]) arrival.to(soon, { [part]: REST[part], duration: 0.25 });
-    arrival.to(soon, { [part]: 1, duration: part === 'fenders' ? 0.8 : 0.5 });
+    if (on[part] < REST[part]) arrival.to(on, { [part]: REST[part], duration: part === 'wheels' ? 0.4 : 0.3 });
+    arrival.to(on, { [part]: 1, duration: part === 'fenders' ? 0.8 : 0.5 });
     arrival.to(hand, { hit: 1, duration: 0.03 }).to(hand, { hit: 0, duration: 0.25, ease: 'power3.out' });
     if (part === 'wheels') arrival.to(hand, { spin: 3, duration: 0.9, ease: 'power2.inOut' }, '<').set(hand, { spin: 0 });
-    if (part === 'exhaust') arrival.to(hand, { flare: 0.9, duration: 0.05 }, '<').to(hand, { flare: 0, duration: 0.2, ease: 'power2.in' }, '+=0.1');
+    // One bang per lift of the throttle.
+    if (part === 'exhaust') for (const big of [0.9, 0.5]) arrival.to(hand, { flare: big, duration: 0.05 }, big > 0.6 ? '<' : '+=0.1').to(hand, { flare: 0, duration: 0.2, ease: 'power2.in' }, '+=0.1');
   }
-  // Past its stop the scroll has put the part on as well. Back before it, the part comes off again.
-  function leave(part) {
-    if (!soon[part]) return;
+  function takeOff(part) {
     arrivals[part]?.kill();
-    Object.assign(hand, { hit: 0, spin: 0, flare: 0 });
-    if (state[part] >= 1) soon[part] = 0;
-    else arrivals[part] = gsap.timeline().to(soon, { [part]: part === 'hood' ? REST.hood : 0, duration: 0.35, ease: 'none' }).set(soon, { [part]: 0 });
+    swaps[part]?.kill();
+    Object.assign(hand, { hit: 0, spin: 0, flare: 0, lid: 0 });
+    Object.assign(own, { [part]: 1 });
+    Object.assign(ownHot, { [part]: 0 });
+    if (chosen[part] >= 0) pick[part] = chosen[part];
+    if (on[part]) arrivals[part] = gsap.timeline().to(on, { [part]: part === 'hood' ? REST.hood : 0, duration: 0.35, ease: 'none' }).set(on, { [part]: 0 });
   }
+
+  /* The tour: one scroll, one stop */
+  const head = { time: 0, fade: 1 };
+  let trip = null;
+  const moving = () => !!trip?.isActive();
+  let rested = 0; // when the last trip ended
+  function arrive(next) {
+    stop = next;
+    parts.ticks.forEach((tick, i) => {
+      tick.classList.toggle('done', i < stop);
+      if (i === stop) tick.setAttribute('aria-current', 'step');
+      else tick.removeAttribute('aria-current');
+    });
+  }
+  function go(next) {
+    if (moving() || next === stop || next < 0 || next >= STOPS.length) return;
+    const from = STOPS[stop];
+    const play = (time) => tour.time((head.time = time));
+    trip = gsap.timeline({ onComplete: () => (rested = performance.now()) });
+    if (Math.abs(next - stop) > 1) {
+      // Further than the next stop: a cut, with everything on the car that should be.
+      const fade = () => (canvas.style.opacity = parts.journey.style.opacity = head.fade);
+      trip.to(head, { fade: 0, duration: 0.2, ease: 'none', onUpdate: fade });
+      trip.call(() => {
+        PARTS.forEach((part, i) => {
+          takeOff(part);
+          arrivals[part]?.kill();
+          on[part] = i + 1 < next ? 1 : 0;
+        });
+        arrive(next);
+        play(at[STOPS[next]]);
+      });
+      trip.to(head, { fade: 1, duration: 0.3, ease: 'none', onUpdate: fade });
+      return;
+    }
+    // Nobody chose: the one that is lit goes on first.
+    if (next > stop && PARTS.includes(from) && (on[from] < 1 || arrivals[from]?.data === 'coming')) {
+      bolt(from);
+      trip.to({}, { duration: arrivals[from].duration() - arrivals[from].time() + 0.3 });
+    }
+    trip.call(() => {
+      if (next < stop && PARTS.includes(from)) takeOff(from);
+      arrive(next);
+    });
+    const far = Math.abs(at[STOPS[next]] - at[from]);
+    trip.to(head, { time: () => at[STOPS[next]], duration: next > stop ? far * PACE : far * PACE * 0.8, ease: 'none', onUpdate: () => play(head.time) });
+  }
+  const step = (way) => go(stop + way);
+
+  // A wheel or trackpad keeps sending long after the hand has let go. Only a new push counts.
+  const push = { last: 0, sum: 0, size: 0, spent: false };
+  addEventListener('wheel', (event) => {
+    if (event.ctrlKey) return; // zooming
+    event.preventDefault();
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    const now = performance.now();
+    const delta = event.deltaY * (event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? innerHeight : 1);
+    const size = Math.abs(delta);
+    const notch = event.deltaMode !== 0 || (size >= 90 && size === push.size);
+    // A pause, a harder push, or a push the other way starts a new one.
+    if (now - push.last > 160 || (size > push.size * 1.6 + 8 && !moving()) || delta * push.sum < 0) Object.assign(push, { sum: 0, spent: false });
+    Object.assign(push, { last: now, size, sum: push.sum + delta });
+    if (moving() || now - rested < 150) return void (push.spent = true);
+    if (notch && now - rested > 350) push.spent = false;
+    if (push.spent || Math.abs(push.sum) < 24) return;
+    push.spent = true;
+    step(Math.sign(delta));
+  }, { passive: false });
+
+  const touch = { x: 0, y: 0, way: '' };
+  addEventListener('touchstart', (event) => {
+    const [{ clientX, clientY }] = event.touches;
+    Object.assign(touch, { x: clientX, y: clientY, way: event.touches.length > 1 || event.target.closest('.range') ? 'none' : '' });
+  }, { passive: true });
+  addEventListener('touchmove', (event) => {
+    if (event.touches.length > 1 || touch.way === 'none') return void (touch.way = 'none');
+    if (event.cancelable) event.preventDefault();
+    const [x, y] = [event.touches[0].clientX - touch.x, event.touches[0].clientY - touch.y];
+    // The first bit of movement settles whether this turns the car or moves on.
+    if (!touch.way && Math.hypot(x, y) > 10) touch.way = Math.abs(y) > Math.abs(x) ? 'step' : 'turn';
+    if (touch.way !== 'step' || Math.abs(y) < 36) return;
+    touch.way = 'spent';
+    step(-Math.sign(y));
+  }, { passive: false });
+
+  addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.('input')) return;
+    if (event.key === ' ' && event.target.closest?.('button')) return;
+    const way = { ArrowDown: 1, PageDown: 1, ' ': event.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[event.key];
+    if (way) step(way);
+    else if (event.key === 'Home') go(0);
+    else if (event.key === 'End') go(STOPS.length - 1);
+    else return;
+    event.preventDefault();
+  });
+  parts.ticks.forEach((tick, i) => tick.addEventListener('click', () => go(i)));
   function showWidth() {
     parts.dials.width.show(dial.width, `+${Math.round(flareWidth(Math.max(0, chosen.fenders), dial.width) * 1000)} mm`);
   }
@@ -346,10 +327,10 @@ function begin(world, canvas, parts) {
   /* Turning the car at the end, by dragging or with the arrow keys */
   const drag = { x: null, wish: 0 };
   addEventListener('pointerdown', (event) => {
-    if (finished() && !event.target.closest('button, label, .panel')) drag.x = event.clientX;
+    if (finished() && !event.target.closest('button, label, .panel, .ticks')) drag.x = event.clientX;
   });
   addEventListener('pointermove', (event) => {
-    if (drag.x === null) return;
+    if (drag.x === null || (event.pointerType === 'touch' && touch.way !== 'turn')) return void (drag.x &&= event.clientX);
     drag.wish -= ((event.clientX - drag.x) / Math.min(innerWidth, 900)) * 4;
     drag.x = event.clientX;
   });
@@ -361,27 +342,14 @@ function begin(world, canvas, parts) {
   });
 
   let size = `${canvas.clientWidth}x${canvas.clientHeight}`;
-  let progress = 0;
   let beside = 0;
 
-  // One clock drives scrolling, timelines and rendering.
-  const lenis = new Lenis({ lerp: 0.1, autoRaf: false });
-  lenis.on('scroll', ScrollTrigger.update);
-  gsap.ticker.lagSmoothing(0);
+  // One clock drives timelines and rendering.
   gsap.ticker.add((time, delta) => {
-    // Remembered every frame: by the time a rotation is reported, the page has already changed height.
-    if (`${canvas.clientWidth}x${canvas.clientHeight}` === size) progress = scrollY / Math.max(1, root.scrollHeight - innerHeight);
-    lenis.raf(time * 1000);
     const dt = Math.min(delta / 1000, 0.25);
     const free = finished();
-    const now = PARTS.find((part) => parts[part].el.style.visibility === 'visible') ?? null;
-    if (now !== here) {
-      if (here) leave(here);
-      here = now;
-    }
-    hand.quiet = here && soon[here] ? 1 : 0;
     root.classList.toggle('turning', free);
-    // Scrolling back unwinds to the nearest full turn, and puts every part back.
+    // Going back unwinds to the nearest full turn, and puts every part back.
     if (!free) {
       drag.wish = Math.round(drag.wish / (Math.PI * 2)) * Math.PI * 2;
       openPanel(null);
@@ -400,16 +368,15 @@ function begin(world, canvas, parts) {
     const next = `${canvas.clientWidth}x${canvas.clientHeight}`;
     if (next === size) return;
     size = next;
+    trip?.progress(1);
     directed.revert();
     Object.assign(state, initialState());
     world.resize();
     fitNames();
-    directed = gsap.context(direct);
-    ScrollTrigger.refresh();
-    lenis.resize();
-    lenis.scrollTo(progress * (root.scrollHeight - innerHeight), { immediate: true, force: true });
+    directed = gsap.context(() => { tour = direct(); });
+    tour.time((head.time = at[STOPS[stop]]));
   }).observe(canvas);
 
   canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
-  parts.again.addEventListener('click', () => lenis.scrollTo(0, { duration: 4, easing: (t) => 0.5 - Math.cos(Math.PI * t) / 2 }));
+  parts.again.addEventListener('click', () => go(0));
 }

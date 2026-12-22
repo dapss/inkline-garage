@@ -104,8 +104,18 @@ function build() {
   parts.again.type = 'button';
   parts.build = sheet('h2', content.build.name, el('div', 'hint', el('p', '', content.build.text), parts.again), el('div', 'garage', el('div', 'switches', ...Object.values(parts.switches)), ...Object.values(parts.panels).map((panel) => panel.box)));
   parts.build.el.classList.add('build');
+  // Where you are in the tour, and a way to skip ahead.
+  const places = [content.title, ...Object.values(content.parts).map(({ name }) => name), content.finish.name, content.night, content.build.name];
+  parts.ticks = places.map((words) => {
+    const tick = Object.assign(el('button', 'tick'), { type: 'button' });
+    tick.setAttribute('aria-label', words.join(' '));
+    tick.title = words.join(' ');
+    return tick;
+  });
+  const ticks = el('nav', 'ticks', ...parts.ticks);
+  ticks.setAttribute('aria-label', content.stops);
   parts.journey = el('div', 'journey', ...sheets.map((made) => made.el));
-  document.getElementById('app').append(parts.journey);
+  document.getElementById('app').append(parts.journey, ticks);
   return parts;
 }
 

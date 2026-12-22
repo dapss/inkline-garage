@@ -58,6 +58,8 @@ export default {
   },
   finish: { name: ['Finished'], text: 'The red line is how it left the factory.' },
   build: { name: ['Your', 'build'], text: 'Tap a part to change it. Drag to turn the car.', all: 'All parts' },
+  night: ['Lights', 'on'],
+  stops: 'Stops',
   stock: 'Stock',
   again: 'Back to stock',
 };
